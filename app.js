@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Estado ===== */
-const KEY = 'minhaVida.v1';
+const KEY = 'minhaVidaModelo.v1', OLDKEY = 'minhaVida.v1'; // chave própria: no mesmo site, apps diferentes dividiam a mesma gaveta
 const DEF = {
   cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
@@ -11,7 +11,9 @@ const DEF = {
   hide: false, lock: { cred: '', pin: '', salt: '' }
 };
 let S;
-try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
+let RAW = localStorage.getItem(KEY);
+if (!RAW && localStorage.getItem(OLDKEY)) { RAW = confirm('Achei dados de uma versão anterior deste app neste aparelho.\n\nOK = trazer esses dados para cá.\nCancelar = começar do zero (escolha Cancelar se esses dados são de outro app seu).') ? localStorage.getItem(OLDKEY) : '{}'; localStorage.setItem(KEY, RAW); }
+try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(RAW || '{}')); } catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const ui = { health: 'treino', page: 'home', day: null };
 
