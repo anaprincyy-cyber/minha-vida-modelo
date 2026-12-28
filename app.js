@@ -5,9 +5,9 @@ const DEF = {
   cards: [], manualInv: [], fixed: [], checks: {}, expenses: [], incomes: [], saved: [],
   cats: ['Estudos','Medicamentos','Restaurante','Vestuário','Lazer','Mercado','Moradia','Transporte','Contas e boletos','Presentes','Saúde','Beleza','Assinaturas','Outros'],
   saveGoal: 0, giftBudgetYear: 0,
-  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [], tasks: [], taskDone: {},
+  wishes: [], trips: [], bdays: [], diary: {}, grat: {}, books: [], movies: [], tasks: [], taskDone: {}, guide: {}, ideas: [], guideSeen: false,
   workouts: [], meals: [], customFoods: [], weights: [], research: [],
-  profile: { sex: 'F', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: '',
+  profile: { sex: '', age: 0, height: 0, goalKg: 0, goalDate: '' }, remindedOn: '',
   hide: false, lock: { cred: '', pin: '', salt: '' }
 };
 let S;
@@ -75,7 +75,7 @@ const FOODS = { 'Arroz branco (4 col. sopa)': 160, 'Feijão (1 concha)': 100, 'F
 const allFoods = () => Object.assign({}, FOODS, Object.fromEntries(S.customFoods.map(f => [f.name, f.kcal])));
 const curWeight = () => S.weights.length ? S.weights[S.weights.length - 1].kg : 0;
 function ageNow() { const b = S.profile.birth; if (!b) return S.profile.age || 0; const d = new Date(b + 'T00:00'), n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; }
-function bmr() { const p = S.profile, w = curWeight(), age = ageNow(); if (!age || !p.height || !w) return 0; return 10 * w + 6.25 * p.height - 5 * age + (p.sex === 'M' ? 5 : -161); }
+function bmr() { const p = S.profile, w = curWeight(), age = ageNow(); if (!age || !p.height || !w || !p.sex) return 0; return 10 * w + 6.25 * p.height - 5 * age + (p.sex === 'M' ? 5 : -161); }
 const workoutKcal = w => Math.round((MET[w.type] || 5) * (curWeight() || 70) * (w.min / 60));
 
 /* ===== Gráficos SVG ===== */
@@ -84,11 +84,11 @@ function barChart() {
   let s = '<svg viewBox="0 0 320 170">';
   data.forEach((d, i) => {
     const x = 10 + i * 51, h1 = d.inc / mx * 120, h2 = d.out / mx * 120;
-    s += `<rect x="${x}" y="${130 - h1}" width="20" height="${h1}" fill="#2f9e44" rx="3"/><rect x="${x + 22}" y="${130 - h2}" width="20" height="${h2}" fill="#d6336c" rx="3"/><text x="${x + 21}" y="148" font-size="10" text-anchor="middle" fill="#868e96">${monthName(ms[i])}</text>`;
+    s += `<rect x="${x}" y="${130 - h1}" width="20" height="${h1}" fill="#2f9e44" rx="3"/><rect x="${x + 22}" y="${130 - h2}" width="20" height="${h2}" fill="#e03131" rx="3"/><text x="${x + 21}" y="148" font-size="10" text-anchor="middle" fill="#868e96">${monthName(ms[i])}</text>`;
   });
-  return s + '</svg><div class="sm"><span class="ok">■</span> entrou &nbsp; <span style="color:#d6336c">■</span> saiu</div>';
+  return s + '</svg><div class="sm"><span class="ok">■</span> entrou &nbsp; <span style="color:#e03131">■</span> saiu</div>';
 }
-const COLORS = ['#d6336c', '#f783ac', '#9c36b5', '#4263eb', '#1c7ed6', '#0ca678', '#74b816', '#f59f00', '#e8590c', '#868e96', '#c2255c', '#5f3dc4', '#0b7285', '#a61e4d'];
+const COLORS = ['#1f6f8b', '#e8590c', '#7048e8', '#f59f00', '#1c7ed6', '#0ca678', '#74b816', '#e03131', '#868e96', '#12b886', '#5f3dc4', '#0b7285', '#fd7e14', '#495057'];
 function pie(items, sel) {
   const tot = sum(items.map(i => i[1])); if (!tot) return '<p class="sm">Sem gastos neste mês ainda.</p>';
   let a = -Math.PI / 2, s = '<svg viewBox="-110 -110 220 220" width="220">';
@@ -98,8 +98,8 @@ function pie(items, sel) {
     else s += `<path d="M0 0 L${100 * Math.cos(a)} ${100 * Math.sin(a)} A100 100 0 ${big} 1 ${100 * Math.cos(b)} ${100 * Math.sin(b)}Z" fill="${COLORS[i % 14]}"/>`;
     a = b;
   });
-  s += '<circle r="52" fill="#ffe9f2"/></svg>';
-  return s + items.map((it, i) => `<div class="row" ${sel === undefined ? '' : `data-act="gcat" data-id="${esc(it[0])}" style="cursor:pointer;${sel === it[0] ? 'background:#f3e6fb;border-radius:8px;' : ''}"`}><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}${sel === undefined ? '' : (sel === it[0] ? ' ▾' : ' ▸')}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
+  s += '<circle r="52" fill="#ffffff"/></svg>';
+  return s + items.map((it, i) => `<div class="row" ${sel === undefined ? '' : `data-act="gcat" data-id="${esc(it[0])}" style="cursor:pointer;${sel === it[0] ? 'background:#e4f0f5;border-radius:8px;' : ''}"`}><span><span style="color:${COLORS[i % 14]}">●</span> ${esc(it[0])}${sel === undefined ? '' : (sel === it[0] ? ' ▾' : ' ▸')}</span><span>${money(it[1])} <span class="sm">${Math.round(it[1] / tot * 100)}%</span></span></div>`).join('');
 }
 function lineChart(pts, goal) {
   if (pts.length < 2) return '<p class="sm">Registre pelo menos 2 pesagens pra ver o gráfico.</p>';
@@ -107,14 +107,14 @@ function lineChart(pts, goal) {
   const X = i => 15 + i / (pts.length - 1) * 290, Y = y => 130 - (y - mn) / (mx - mn) * 115;
   let s = '<svg viewBox="0 0 320 150">';
   if (goal) s += `<line x1="10" x2="310" y1="${Y(goal)}" y2="${Y(goal)}" stroke="#2f9e44" stroke-dasharray="4"/><text x="12" y="${Y(goal) - 3}" font-size="10" fill="#2f9e44">meta ${goal}kg</text>`;
-  s += `<polyline fill="none" stroke="#d6336c" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.y)).join(' ')}"/>`;
-  pts.forEach((p, i) => s += `<circle cx="${X(i)}" cy="${Y(p.y)}" r="3" fill="#d6336c"/>`);
+  s += `<polyline fill="none" stroke="#e03131" stroke-width="2.5" points="${pts.map((p, i) => X(i) + ',' + Y(p.y)).join(' ')}"/>`;
+  pts.forEach((p, i) => s += `<circle cx="${X(i)}" cy="${Y(p.y)}" r="3" fill="#e03131"/>`);
   return s + `<text x="12" y="146" font-size="10" fill="#868e96">${brDate(pts[0].x)}</text><text x="308" y="146" font-size="10" text-anchor="end" fill="#868e96">${brDate(pts[pts.length - 1].x)}</text></svg>`;
 }
 
 /* ===== Páginas ===== */
 const NAV = [['home', '🏠', 'Início'], ['gastos', '💸', 'Gastos'], ['desejos', '🛍️', 'Desejos'], ['saude', '💪', 'Saúde'], ['diario', '📔', 'Diário'], ['mais', '☰', 'Mais']];
-const TITLES = { planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
+const TITLES = { guia: 'Guia do testador', planner: 'Planner da semana', livros: 'Livros e filmes', cartoes: 'Cartões', fatura: 'Detalhe da fatura', contas: 'Contas do mês', home: 'Minha Vida', gastos: 'Gastos e receitas', graficos: 'Pra onde vai o dinheiro', desejos: 'Lista de desejos', viagens: 'Viagens e cruzeiros', aniversarios: 'Aniversários e presentes', saude: 'Saúde', diario: 'Diário e gratidão', mais: 'Mais', config: 'Configurações', poupanca: 'Poupança' };
 
 /* ===== Faturas dos cartões por mês de vencimento ===== */
 function cardBills(k) {
@@ -154,10 +154,11 @@ function pageHome() {
   const items = monthItems(k), contas = items.filter(x => x.t === 'out' && !x.inv), contasTot = sum(contas.map(x => x.value));
   const saldo = s.inAll - s.outAll;
   let h = '';
-  if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌸 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
+  if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌱 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
   upcomingBdays(30).forEach(b => h += `<div class="banner">🎂 ${esc(b.name)} faz aniversário ${b.days === 0 ? 'HOJE' : 'em ' + b.days + ' dia(s)'}. <a href="#aniversarios">Planejar presente</a></div>`);
   const pend = weekTasks(wkStart(t)).filter(x => !x.done).length;
   if (pend) h += `<div class="banner">📅 Faltam ${pend} tarefa(s) na sua lista da semana. <a href="#planner">Abrir planner</a></div>`;
+  if (!S.guideSeen) h += `<div class="banner">🎒 Você é uma pessoa testadora! Comece pelo <a href="#guia">Guia do testador</a>.</div>`;
   h += monthNav();
   h += `<div class="card"><div class="sm">Saldo previsto do mês</div><div class="big ${saldo < 0 ? 'bad' : 'ok'}">${money(saldo)}</div>
     <div class="grid" style="margin-top:12px"><div><div class="sm">Vou receber</div><div class="big ok" style="font-size:20px">${money(s.inAll)}</div><div class="sm">já recebi ${money(s.inDone)}</div></div>
@@ -241,11 +242,11 @@ function catsOfMonth(k, real) {
   const data = ms.map(x => contasSummary(x)), mx = Math.max(1, ...data.flatMap(d => [d.inAll, d.outAll]));
   let s = '<svg viewBox="0 0 320 170">';
   data.forEach((d, i) => {
-    const x0 = 10 + i * 62, bars = [[d.inAll, '#a9e0b8'], [d.inDone, '#2f9e44'], [d.outAll, '#f5a3c0'], [d.outDone, '#d6336c']];
+    const x0 = 10 + i * 62, bars = [[d.inAll, '#a9e0b8'], [d.inDone, '#2f9e44'], [d.outAll, '#ffa8a8'], [d.outDone, '#e03131']];
     bars.forEach((b, j) => { const h = b[0] / mx * 120; s += `<rect x="${x0 + j * 12}" y="${130 - h}" width="11" height="${h}" fill="${b[1]}" rx="2"/>`; });
-    s += `<text x="${x0 + 24}" y="148" font-size="10" text-anchor="middle" font-weight="${ms[i] === k ? 700 : 400}" fill="${ms[i] === k ? '#7b2cbf' : '#868e96'}">${monthName(ms[i])}</text>`;
+    s += `<text x="${x0 + 24}" y="148" font-size="10" text-anchor="middle" font-weight="${ms[i] === k ? 700 : 400}" fill="${ms[i] === k ? '#1f6f8b' : '#868e96'}">${monthName(ms[i])}</text>`;
   });
-  return s + '</svg><div class="sm"><span style="color:#a9e0b8">■</span> vou receber <span class="ok">■</span> recebi &nbsp; <span style="color:#f5a3c0">■</span> vou pagar <span style="color:#d6336c">■</span> paguei</div>';
+  return s + '</svg><div class="sm"><span style="color:#a9e0b8">■</span> vou receber <span class="ok">■</span> recebi &nbsp; <span style="color:#ffa8a8">■</span> vou pagar <span style="color:#e03131">■</span> paguei</div>';
 }
 function gcatCard(k, real) {
   const c = ui.gc, list = c ? (catDetail(k, real)[c] || []).slice().sort((a, b) => b.v - a.v) : [];
@@ -272,13 +273,13 @@ function pagePoupanca() {
     <div class="card"><h2>Histórico</h2>${S.saved.slice().reverse().slice(0, 20).map(s => `<div class="row"><span>${brDate(s.date)} ${s.trip ? '· viagem' : ''}</span><b>${money(s.value)} <button class="del" data-act="delS" data-id="${s.id}">✕</button></b></div>`).join('') || '<p class="sm">Nada guardado ainda.</p>'}</div>`;
 }
 
-const QUESTIONS = ['Eu preciso disso ou eu quero isso?', 'Já tenho algo parecido que resolve?', 'Quantas vezes por semana eu vou usar?', 'Como eu estou me sentindo agora (triste, ansiosa, comemorando)?', 'Daqui a 30 dias eu vou lembrar dessa compra?', 'Esse valor faria falta em quê (conta, viagem, meta)?', 'Eu aguento esperar 7 dias e, se ainda quiser, compro?'];
+const QUESTIONS = ['Eu preciso disso ou eu quero isso?', 'Já tenho algo parecido que resolve?', 'Quantas vezes por semana eu vou usar?', 'Como eu estou me sentindo agora (triste, ansioso(a), comemorando)?', 'Daqui a 30 dias eu vou lembrar dessa compra?', 'Esse valor faria falta em quê (conta, viagem, meta)?', 'Eu aguento esperar 7 dias e, se ainda quiser, compro?'];
 function researchFor(name) {
   const n = name.toLowerCase();
   return S.research.filter(r => r.for && (n.includes(r.for.toLowerCase()) || r.for.toLowerCase().includes(n)));
 }
 function researchHtml(name) {
-  return researchFor(name).map(r => `<div class="card" style="background:#fff4f9"><b>🔎 ${esc(r.title || r.for)}</b> <span class="sm">${esc(r.date || '')}</span>${(r.options || []).map(o => `<div class="row"><span>${esc(o.store || '')}<br><span class="sm">${esc(o.note || '')}</span></span><span><b>${o.price ? money(o.price) : ''}</b> ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">abrir</a>` : ''}</span></div>`).join('')}${r.best ? `<p><b>Melhor custo-benefício:</b> ${esc(r.best)}</p>` : ''}</div>`).join('');
+  return researchFor(name).map(r => `<div class="card" style="background:#f6f9fb"><b>🔎 ${esc(r.title || r.for)}</b> <span class="sm">${esc(r.date || '')}</span>${(r.options || []).map(o => `<div class="row"><span>${esc(o.store || '')}<br><span class="sm">${esc(o.note || '')}</span></span><span><b>${o.price ? money(o.price) : ''}</b> ${o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener">abrir</a>` : ''}</span></div>`).join('')}${r.best ? `<p><b>Melhor custo-benefício:</b> ${esc(r.best)}</p>` : ''}</div>`).join('');
 }
 function copyReq(kind, name, extra) {
   return `Claude, pesquisa na internet ${kind} "${name}" ${extra}. Me dê opções com preço, loja e link, compare o custo-benefício, diga qual é a melhor e grave no arquivo pesquisas.json do meu app (pasta meu-app-pessoal).`;
@@ -292,7 +293,7 @@ function pageDesejos() {
       <div class="sm">${ready ? '✅ Quarentena terminou, já pode decidir.' : '⏳ Faltam ' + left + ' dia(s) de espera.'}${hourly && w.price ? ` · equivale a ~${Math.round(w.price / hourly)}h do seu trabalho` : ''}</div>
       <h3>Pare e reflita</h3>${QUESTIONS.map((q, i) => `<label>${esc(q)}</label><textarea style="min-height:48px" data-act="ans" data-id="${w.id}" data-i="${i}">${esc((w.answers || {})[i] || '')}</textarea>`).join('')}
       ${researchHtml(w.name)}
-      <div class="grid"><button class="alt" data-act="copyW" data-id="${w.id}">🔎 Pedir pesquisa de preço</button><button class="alt" data-act="shop" data-id="${w.id}">Ver nas lojas</button></div>
+      <div><button class="alt" data-act="shop" data-id="${w.id}">🔎 Pesquisar preço nas lojas</button></div>
       ${w.link ? `<p class="sm"><a href="${esc(w.link)}" target="_blank" rel="noopener">link do produto</a></p>` : ''}
       <div class="grid"><button data-act="wBuy" data-id="${w.id}" ${ready ? '' : 'disabled style="opacity:.4"'}>Comprei</button><button class="alt" data-act="wDrop" data-id="${w.id}">Desisti 💪</button></div></div>`;
   });
@@ -306,7 +307,7 @@ function pageViagens() {
   S.trips.forEach(t => {
     const m = monthsUntil(t.date), saved = tripSavedTotal(t), need = Math.max(0, t.cost - saved), per = need / m;
     h += `<div class="card"><h2>${esc(t.name)} <span class="tag">${brDate(t.date)}</span></h2><div class="sm">${t.people} pessoa(s) · faltam ${m} mês(es)</div>`;
-    if (!t.cost) h += `<p>Peça a pesquisa pra eu estimar o custo, ou digite o valor.</p><form data-form="tripcost" data-id="${t.id}"><input name="cost" inputmode="decimal" placeholder="Custo total (R$)"><button class="alt">Salvar custo</button></form>`;
+    if (!t.cost) h += `<p>Digite o custo total estimado (passagem, hotel, passeios).</p><form data-form="tripcost" data-id="${t.id}"><input name="cost" inputmode="decimal" placeholder="Custo total (R$)"><button class="alt">Salvar custo</button></form>`;
     else {
       h += `<div class="bar"><i style="width:${Math.min(100, saved / t.cost * 100)}%"></i></div><div class="sm">Guardado ${money(saved)} de ${money(t.cost)}</div><div class="big">${money(per)}<span class="sm"> por mês</span></div>`;
       const free = avgIncome() - avgExpense() - S.saveGoal, gap = per - free;
@@ -321,7 +322,7 @@ function pageViagens() {
         if (cap < gap) { const mm = Math.ceil(need / Math.max(1, free > 0 ? free + cap : cap)); h += `<p class="sm">Só com esses cortes ainda não fecha. No ritmo possível (~${money(Math.max(0, free) + cap)}/mês) a viagem cabe em cerca de ${mm} meses: considere adiar a data ou escolher uma opção mais barata.</p>`; }
       }
     }
-    h += researchHtml(t.name) + `<div class="grid"><button class="alt" data-act="copyT" data-id="${t.id}">🔎 Pedir pesquisa (passagem, hotel)</button><button class="alt" data-act="delT" data-id="${t.id}">Excluir</button></div></div>`;
+    h += researchHtml(t.name) + `<div class="grid"><button class="alt" data-act="delT" data-id="${t.id}">Excluir</button></div></div>`;
   });
   return h;
 }
@@ -363,7 +364,7 @@ function pageSaude() {
     h += `<div class="card"><h2>Hoje</h2>${dayCalories(today())}${S.meals.filter(m => m.date === today()).map(m => `<div class="row"><span>${esc(m.meal)}: ${esc(m.food)} ×${m.qty}</span><span>${Math.round(m.kcal)} kcal <button class="del" data-act="delM" data-id="${m.id}">✕</button></span></div>`).join('')}</div>`;
   } else {
     const p = S.profile, w = curWeight();
-    h += `<div class="card"><h2>Meus dados</h2><form data-form="profile"><div class="grid"><select name="sex"><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Mulher</option><option value="M" ${p.sex === 'M' ? 'selected' : ''}>Homem</option></select><div><input name="birth" type="date" value="${p.birth || ''}" title="Data de nascimento"><div class="sm">Nascimento${ageNow() ? ' · ' + ageNow() + ' anos' : ''}</div></div></div><div class="grid"><input name="height" type="number" placeholder="Altura (cm)" value="${p.height || ''}"><input name="goalKg" inputmode="decimal" placeholder="Peso meta (kg)" value="${p.goalKg || ''}"></div><label>Prazo desejado pra meta (opcional)</label><input name="goalDate" type="date" value="${p.goalDate || ''}"><button class="alt">Salvar</button></form></div>
+    h += `<div class="card"><h2>Meus dados</h2><form data-form="profile"><div class="grid"><select name="sex"><option value="" ${!p.sex ? 'selected' : ''}>Escolha</option><option value="F" ${p.sex === 'F' ? 'selected' : ''}>Mulher</option><option value="M" ${p.sex === 'M' ? 'selected' : ''}>Homem</option></select><div><input name="birth" type="date" value="${p.birth || ''}" title="Data de nascimento"><div class="sm">Nascimento${ageNow() ? ' · ' + ageNow() + ' anos' : ''}</div></div></div><div class="grid"><input name="height" type="number" placeholder="Altura (cm)" value="${p.height || ''}"><input name="goalKg" inputmode="decimal" placeholder="Peso meta (kg)" value="${p.goalKg || ''}"></div><label>Prazo desejado pra meta (opcional)</label><input name="goalDate" type="date" value="${p.goalDate || ''}"><button class="alt">Salvar</button></form></div>
     <div class="card"><h2>Registrar pesagem / avaliação</h2><form data-form="weight"><input name="date" type="date" value="${today()}"><div class="grid"><input name="kg" inputmode="decimal" placeholder="Peso (kg)" required><input name="fat" inputmode="decimal" placeholder="% gordura (opcional)"></div><input name="note" placeholder="Medidas ou observação da avaliação (opcional)"><button>Salvar</button></form></div>`;
     h += `<div class="card"><h2>Evolução</h2>${lineChart(S.weights.map(x => ({ x: x.date, y: x.kg })), p.goalKg)}${goalText()}</div>`;
     h += `<div class="card"><h2>Histórico</h2>${S.weights.slice().reverse().map(x => `<div class="row"><span>${brDate(x.date)} <span class="sm">${x.fat ? x.fat + '% gord. ' : ''}${x.lean ? 'magra ' + x.lean + 'kg ' : ''}${esc(x.note || '')}</span>${x.m ? `<br><span class="sm">${Object.entries(x.m).map(([k, v]) => esc(k) + ' ' + esc(v)).join(' · ')}</span>` : ''}</span><span><b>${x.kg} kg</b> <button class="del" data-act="delK" data-id="${x.id}">✕</button></span></div>`).join('') || '<p class="sm">Sem pesagens.</p>'}</div>`;
@@ -479,6 +480,52 @@ function pagePlanner() {
   <div class="card">${list.filter(t => !t.done).map(row).join('') + list.filter(t => t.done).map(row).join('') || '<p class="sm">Nada na lista ainda.</p>'}</div>
   <p class="sm">➡ leva a tarefa para a próxima semana.</p>`;
 }
+/* ===== Guia do testador ===== */
+const MISSOES = [
+  ['m1', '💳', 'Cadastre um cartão (ou pule se não usa)', '#config'],
+  ['m2', '💸', 'Lance um gasto. Experimente parcelar!', '#gastos'],
+  ['m3', '💰', 'Lance uma receita (salário, extra...)', '#gastos'],
+  ['m4', '🧾', 'Cadastre uma conta fixa e marque como paga ✅', '#contas'],
+  ['m5', '📊', 'Abra os Gráficos e toque numa categoria', '#graficos'],
+  ['m6', '🛍️', 'Ponha algo na Lista de desejos e responda às perguntas', '#desejos'],
+  ['m7', '💪', 'Registre um treino ou uma refeição', '#saude'],
+  ['m8', '📔', 'Escreva no Diário e na Gratidão de hoje', '#diario'],
+  ['m9', '📅', 'Monte sua lista da semana no Planner', '#planner'],
+  ['m10', '📚', 'Cadastre o livro que você está lendo', '#livros'],
+  ['m11', '🙈', 'Esconda os valores no botão 👁 do topo', '#home']
+];
+const IDEA_TYPES = ['💡 Ideia', '😍 Amei', '😕 Fiquei confuso(a)', '🐞 Deu problema', '🙏 Faltou isso'];
+function ideasText() {
+  const n = MISSOES.filter(m => S.guide[m[0]]).length;
+  return `Minhas ideias sobre o Minha Vida (missões feitas: ${n} de ${MISSOES.length})\n\n` + (S.ideas.map(i => `${i.type}: ${i.text}`).join('\n\n') || '(ainda sem ideias)');
+}
+function pageGuia() {
+  if (!S.guideSeen) { S.guideSeen = true; save(); }
+  const done = MISSOES.filter(m => S.guide[m[0]]).length;
+  return `<div class="card"><h2>🎉 Você foi escolhido(a)!</h2>
+    <p>Entre muitas pessoas, você é uma das poucas convidadas para testar o <b>Minha Vida</b> antes de ele chegar a todo mundo.</p>
+    <p>Sua missão é simples: <b>usar, bagunçar, estranhar</b> e me contar o que achou. Suas ideias vão decidir o que este app vai ser. Não existe resposta errada! 💚</p></div>
+  <div class="card"><h2>🧰 Antes de começar</h2>
+    <div class="row"><span>📲 <b>Deixe o app no celular:</b> no navegador, abra o menu e toque em "Adicionar à tela inicial".</span></div>
+    <div class="row"><span>🔒 <b>Seus dados são só seus:</b> ficam guardados neste aparelho. Ninguém vê o que você escreve.</span></div>
+    <div class="row"><span>💾 <b>Faça um backup de vez em quando:</b> em ⚙️ Configurações. Se trocar de celular ou limpar o navegador, sem backup tudo se perde.</span></div>
+    <div class="row"><span>🧪 <b>Pode testar à vontade</b> com valores inventados.</span></div></div>
+  <div class="card"><h2>🏆 Suas missões</h2><div class="bar"><i style="width:${Math.round(done / MISSOES.length * 100)}%"></i></div>
+    <div class="sm">${done} de ${MISSOES.length} concluídas${done === MISSOES.length ? ' 🎉 Você completou tudo, obrigado!' : ''}</div>
+    ${MISSOES.map(m => `<div class="row"><span><button class="mini ${S.guide[m[0]] ? '' : 'alt'}" data-act="gdone" data-id="${m[0]}">${S.guide[m[0]] ? '✅' : '⬜'}</button> ${m[1]} ${m[2]}</span><a href="${m[3]}">ir ▸</a></div>`).join('')}</div>
+  <div class="card"><h2>🤔 Pense enquanto usa</h2>
+    <div class="row"><span>Eu usaria isso todo dia? Por quê (ou por que não)?</span></div>
+    <div class="row"><span>Qual parte foi mais fácil? Qual me deixou perdido(a)?</span></div>
+    <div class="row"><span>O que eu tentei fazer e não achei?</span></div>
+    <div class="row"><span>Eu pagaria por isso? Quanto seria justo por mês?</span></div>
+    <div class="row"><span>As letras, as cores e os botões estão confortáveis?</span></div></div>
+  <div class="card"><h2>💡 Meu caderno de ideias</h2>
+    <p class="sm">Anote aqui na hora, antes de esquecer. Depois é só enviar tudo de uma vez.</p>
+    <form data-form="idea"><select name="type">${IDEA_TYPES.map(x => `<option>${x}</option>`).join('')}</select><textarea name="text" placeholder="Escreva sua ideia, elogio ou problema..." required></textarea><button>Guardar no caderno</button></form>
+    ${S.ideas.map(i => `<div class="row" style="align-items:flex-start"><span>${esc(i.type)}<br>${esc(i.text)}<br><span class="sm">${brDate(i.date)}</span></span><button class="del" data-act="delIdea" data-id="${i.id}">✕</button></div>`).join('')}
+    <button class="alt" data-act="shareIdeas" style="margin-top:10px">📤 Enviar minhas ideias</button>
+    <p class="sm">O botão abre o compartilhamento do celular: escolha o WhatsApp (ou outro app) e mande para quem te convidou. 💌</p></div>`;
+}
 /* ===== Livros e filmes ===== */
 const stars = n => n ? '⭐'.repeat(n) : '';
 function bookCard(b) {
@@ -515,7 +562,7 @@ function pageLivros() {
 }
 
 function pageMais() {
-  return `<div class="menu"><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
+  return `<div class="menu"><a href="#guia"><b>🎒</b>Guia do testador</a><a href="#planner"><b>📅</b>Planner da semana</a><a href="#contas"><b>🧾</b>Contas do mês</a><a href="#livros"><b>📚</b>Livros e filmes</a><a href="#graficos"><b>📊</b>Gráficos</a><a href="#poupanca"><b>🐷</b>Poupança</a><a href="#viagens"><b>✈️</b>Viagens</a><a href="#aniversarios"><b>🎂</b>Aniversários</a><a href="#config"><b>⚙️</b>Configurações</a></div>`;
 }
 function pageConfig() {
   let h = `<div class="card"><h2>Meus cartões</h2>${S.cards.map(c => `<div class="row"><span>${esc(c.name)} <span class="sm">fecha ${c.close} · vence ${c.due}</span></span><button class="del" data-act="delC" data-id="${c.id}">✕</button></div>`).join('')}
@@ -523,21 +570,19 @@ function pageConfig() {
     <div class="card"><h2>Metas</h2><form data-form="goals"><label>Quanto quero guardar por mês (R$)</label><input name="save" inputmode="decimal" value="${S.saveGoal || ''}"><label>Orçamento de presentes no ano (R$)</label><input name="gift" inputmode="decimal" value="${S.giftBudgetYear || ''}"><button class="alt">Salvar</button></form></div>
     <div class="card"><h2>Categorias</h2>${S.cats.map(c => `<span class="tag">${esc(c)}</span> `).join('')}<form data-form="cat"><input name="name" placeholder="Nova categoria"><button class="alt">Adicionar</button></form></div>
     <div class="card"><h2>Lembretes</h2><button class="alt" data-act="notif">Ativar notificações do celular</button><p class="sm">O app também avisa dentro dele (faixa amarela no Início).</p></div>
-    <div class="card"><h2>Pesquisas feitas pelo Claude</h2><button class="alt" data-act="impPesq">Importar pesquisas.json</button><p class="sm">Quando eu pesquisar preços, gravo o arquivo e você importa aqui.</p></div>
-    <div class="card"><h2>Avaliação física (MFIT)</h2><button class="alt" data-act="impAval">Importar avaliacoes.json</button><p class="sm">Quando você me mandar o print de uma avaliação nova, eu gero o arquivo e você importa aqui.</p></div>
     ${lockCard()}
     <div class="card"><h2>Backup</h2><div class="grid"><button data-act="export">Baixar backup</button><button class="alt" data-act="import">Restaurar backup</button></div><p class="sm">Seus dados ficam só neste aparelho. Baixe um backup de vez em quando.</p></div>`;
   return h;
 }
 
 /* ===== Roteador ===== */
-const PAGES = { planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
+const PAGES = { guia: pageGuia, planner: pagePlanner, livros: pageLivros, cartoes: pageCartoes, fatura: pageFatura, contas: pageContas, home: pageHome, gastos: pageGastos, graficos: pageGraficos, poupanca: pagePoupanca, desejos: pageDesejos, viagens: pageViagens, aniversarios: pageAniversarios, saude: pageSaude, diario: pageDiario, mais: pageMais, config: pageConfig };
 function render() {
   const raw = (location.hash || '#home').slice(1), parts = raw.split('/'), p = parts[0]; ui.arg = decodeURIComponent(parts.slice(1).join('/')); ui.page = PAGES[p] ? p : 'home';
   if (ui.page !== 'diario') ui.dday = null;
   $('#title').textContent = TITLES[ui.page];
   $('#app').innerHTML = PAGES[ui.page]();
-  const sub = { planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
+  const sub = { guia: 'mais', planner: 'mais', livros: 'mais', cartoes: 'home', fatura: 'home', contas: 'mais', graficos: 'mais', poupanca: 'mais', viagens: 'mais', aniversarios: 'mais', config: 'mais' }[ui.page] || ui.page;
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
   $('#lockbtn').style.display = lockOn() ? '' : 'none';
@@ -563,6 +608,7 @@ const FORMS = {
   task: f => {
     S.tasks.push({ id: uid(), title: f.title, week: weekOf(), done: false });
   },
+  idea: f => S.ideas.unshift({ id: uid(), type: f.type, text: f.text, date: today() }),
   book: f => S.books.push({ id: uid(), title: f.title, author: f.author, pages: +f.pages || 0, page: +f.page || 0, status: f.status, rating: 0, quotes: [], started: f.status === 'lendo' ? today() : '' }),
   bookpage: (f, id) => { const b = S.books.find(x => x.id === id); b.page = +f.page || 0; },
   quote: (f, id) => { const b = S.books.find(x => x.id === id); (b.quotes = b.quotes || []).unshift({ id: uid(), text: f.text, page: f.page, date: today() }); },
@@ -589,6 +635,9 @@ const ACTS = {
   ptg: id => { const t = S.tasks.find(x => x.id === id); t.done = !t.done; },
   pnext: id => { const t = S.tasks.find(x => x.id === id); t.week = addDays(t.week || wkStart(today()), 7); },
   delTask: id => del('tasks', id),
+  gdone: id => { S.guide[id] = !S.guide[id]; },
+  delIdea: id => del('ideas', id),
+  shareIdeas: () => { const x = ideasText(); if (navigator.share) navigator.share({ title: 'Minhas ideias', text: x }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(x).then(() => alert('Copiado! Cole numa mensagem e envie.')); else prompt('Copie e envie:', x); return true; },
   ltab: (id, el) => { ui.lib = el.dataset.t; },
   delBook: id => del('books', id), delMovie: id => del('movies', id),
   delQ: (id, el) => { const b = S.books.find(x => x.id === id); b.quotes = (b.quotes || []).filter(q => q.id !== el.dataset.q); },
@@ -788,7 +837,7 @@ if (lockOn()) showLock();
 render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if ('Notification' in window && Notification.permission === 'granted' && S.remindedOn !== today()) {
-  const hint = !(S.grat[today()] || []).some(Boolean) ? 'Hora de escrever sua gratidão de hoje 🌸' : '';
+  const hint = !(S.grat[today()] || []).some(Boolean) ? 'Hora de escrever sua gratidão de hoje 🌱' : '';
   const b = upcomingBdays(7)[0];
   if (hint || b) { new Notification('Minha Vida', { body: hint || `Aniversário de ${b.name} em ${b.days} dia(s)` }); S.remindedOn = today(); save(); }
 }
