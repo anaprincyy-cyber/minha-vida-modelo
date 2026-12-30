@@ -217,6 +217,7 @@ function pageGastos() {
     <select name="method" id="method">${opts(['Cartão', 'Pix', 'Boleto', 'Dinheiro', 'Débito'])}</select>
     <div id="cardbox"><select name="card">${cardOpts || '<option value="">(cadastre um cartão em Configurações)</option>'}</select><label>Parcelas (1 = à vista). As parcelas seguintes entram sozinhas nas próximas faturas.</label><input name="inst" type="number" min="1" max="36" value="1" placeholder="Parcelas"><div class="sm" id="parcPrev"></div></div>
     <input name="date" type="date" value="${today()}">
+    <select name="paid" id="paid"><option value="1">✅ Já paguei</option><option value="0">⬜ Ainda vou pagar</option></select>
     <button>Salvar gasto</button></form></div>`;
   h += `<div class="card"><h2>Lançar receita</h2><form data-form="income"><input name="value" inputmode="decimal" placeholder="Valor (R$)" required><input name="desc" placeholder="O que entrou? (salário, extra...)" required><input name="date" type="date" value="${today()}"><button class="alt">Salvar receita</button></form></div>`;
   const items = [...S.expenses.map(e => ({ ...e, t: 'e' })), ...S.incomes.map(e => ({ ...e, t: 'i' }))].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
@@ -424,12 +425,13 @@ function monthItems(k) {
   });
   cardBills(k).forEach(b => items.push(b));
   // gastos e receitas avulsos (Pix, dinheiro, boleto, débito): já aconteceram, entram como pagos/recebidos
+  const paidOf = e => e.paid ?? (e.date <= today()); // sem marca: pago se a data já chegou
   const inMonth = e => { const m = mkey(e.date); return m === k || (k === START && m < START); };
   const dayIn = e => mkey(e.date) === k ? +e.date.slice(8, 10) : 1;
   S.expenses.filter(e => e.method !== 'Cartão' && !String(e.id).startsWith('chk-') && inMonth(e))
-    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'out', name: e.where, value: e.value, day: dayIn(e), done: true, cat: e.cat, avulso: 'delE', eid: e.id }));
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'out', name: e.where, value: e.value, day: dayIn(e), done: paidOf(e), cat: e.cat, avulso: 'delE', eid: e.id }));
   S.incomes.filter(e => !String(e.id).startsWith('chk-') && inMonth(e))
-    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'in', name: e.desc, value: e.value, day: dayIn(e), done: true, avulso: 'delI', eid: e.id }));
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'in', name: e.desc, value: e.value, day: dayIn(e), done: paidOf(e), avulso: 'delI', eid: e.id }));
   return items.sort((a, b) => a.day - b.day);
 }
 function contasSummary(k) {
@@ -439,7 +441,8 @@ function contasSummary(k) {
 function toggleCheck(key) {
   const k = cm(), it = monthItems(k).find(x => x.key === key); if (!it) return;
   const c = S.checks[key] = S.checks[key] || {}; c.done = !c.done;
-  if (it.inv || it.avulso) return;
+  if (it.avulso) { const e = (it.t === 'out' ? S.expenses : S.incomes).find(x => x.id === it.eid); if (e) e.paid = !it.done; delete S.checks[key]; return; }
+  if (it.inv) return;
   const eid = 'chk-' + key, date = `${k}-${pad(Math.min(it.day, new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate()))}`;
   del('expenses', eid); del('incomes', eid);
   if (c.done) {
@@ -450,7 +453,7 @@ function toggleCheck(key) {
 function pageContas() {
   const k = cm(), items = monthItems(k), s = contasSummary(k);
   const row = x => x.avulso
-    ? `<div class="row"><span>✅ ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? 'recebido' : 'pago'} (avulso)</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="${x.avulso}" data-id="${esc(x.eid)}">✕</button></span></div>`
+    ? `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="tg" data-id="${esc(x.key)}">${x.done ? '✅' : '⬜'}</button> ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? (x.done ? 'recebido' : 'a receber') : (x.done ? 'pago' : 'a pagar')} (avulso)</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="${x.avulso}" data-id="${esc(x.eid)}">✕</button></span></div>`
     : `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="tg" data-id="${esc(x.key)}">${x.done ? '✅' : '⬜'}</button> ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? (x.done ? 'recebido' : 'a receber') : (x.done ? 'pago' : 'a pagar')}</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="editV" data-id="${esc(x.key)}">✏️</button></span></div>`;
   let h = `<div class="seg"><button data-act="cmPrev">◀</button><button class="on" style="flex:3">${monthName(k)}</button><button data-act="cmNext">▶</button></div>
   <div class="card"><h2>Previsão do mês</h2>
@@ -598,13 +601,13 @@ function render() {
   $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" class="${n[0] === sub ? 'on' : ''}"><b>${n[1]}</b>${n[2]}</a>`).join('');
   $('#eye').textContent = S.hide ? '🙈' : '👁'; $('#eye').title = S.hide ? 'Mostrar valores' : 'Ocultar valores';
   $('#lockbtn').style.display = lockOn() ? '' : 'none';
-  const m = $('#method'); if (m) { const f = () => $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; m.onchange = f; f(); }
+  const m = $('#method'); if (m) { const f = () => { $('#cardbox').style.display = m.value === 'Cartão' ? '' : 'none'; $('#paid').style.display = m.value === 'Cartão' ? 'none' : ''; }; m.onchange = f; f(); const dt = document.querySelector('[data-form="expense"] [name=date]'); if (dt) dt.onchange = () => { $('#paid').value = dt.value > today() ? '0' : '1'; }; }
 }
 window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 
 /* ===== Formulários ===== */
 const FORMS = {
-  expense: f => S.expenses.push({ id: uid(), date: f.date || today(), value: num(f.value), where: f.where, cat: f.cat, method: f.method, card: f.method === 'Cartão' ? f.card : '', inst: Math.max(1, parseInt(f.inst) || 1) }),
+  expense: f => S.expenses.push({ id: uid(), date: f.date || today(), value: num(f.value), where: f.where, cat: f.cat, method: f.method, paid: f.method === 'Cartão' ? true : f.paid !== '0', card: f.method === 'Cartão' ? f.card : '', inst: Math.max(1, parseInt(f.inst) || 1) }),
   income: f => S.incomes.push({ id: uid(), date: f.date || today(), value: num(f.value), desc: f.desc }),
   saved: f => S.saved.push({ id: uid(), date: today(), value: num(f.value), trip: f.trip }),
   wish: f => S.wishes.push({ id: uid(), name: f.name, price: num(f.price), link: f.link, created: today(), days: +f.days, status: 'esperando', answers: {} }),
