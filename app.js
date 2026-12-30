@@ -153,7 +153,7 @@ const monthNav = () => `<div class="seg"><button data-act="cmPrev">◀</button><
 /* ===== Início: só o resumo ===== */
 function pageHome() {
   const t = today(), k = cm(), s = contasSummary(k), bills = cardBills(k), cardTot = sum(bills.map(b => b.value));
-  const items = monthItems(k), contas = items.filter(x => x.t === 'out' && !x.inv), contasTot = sum(contas.map(x => x.value));
+  const items = monthItems(k), contas = items.filter(x => x.t === 'out' && !x.inv && !x.avulso), contasTot = sum(contas.map(x => x.value)), avl = items.filter(x => x.t === 'out' && x.avulso), avlTot = sum(avl.map(x => x.value));
   const saldo = s.inAll - s.outAll;
   let h = '';
   if (!(S.grat[t] || []).some(x => x)) h += `<div class="banner">🌱 Você ainda não escreveu sua gratidão de hoje. <a href="#diario">Escrever agora</a></div>`;
@@ -168,6 +168,7 @@ function pageHome() {
   h += `<h3 style="margin:14px 4px 6px">De onde vem o que vou pagar</h3>
     <a class="tile" href="#cartoes"><span>💳 Cartões<br><span class="sm">${bills.length} fatura(s) vencem neste mês</span></span><b class="bad">${money(cardTot)}</b></a>
     <a class="tile" href="#contas"><span>🧾 Contas fixas<br><span class="sm">${contas.length} conta(s)</span></span><b class="bad">${money(contasTot)}</b></a>
+    <a class="tile" href="#contas"><span>💸 Gastos avulsos (Pix, dinheiro…)<br><span class="sm">${avl.length} gasto(s) já feitos</span></span><b class="bad">${money(avlTot)}</b></a>
     <h3 style="margin:14px 4px 6px">O que vou receber</h3>
     <a class="tile" href="#contas"><span>💰 Receitas<br><span class="sm">${items.filter(x => x.t === 'in').length} previsão(ões)</span></span><b class="ok">${money(s.inAll)}</b></a>`;
   return h;
@@ -232,7 +233,7 @@ function catDetail(k, real) {
       const lines = invoiceLines(x.card, x.idx), got = sum(lines.map(l => l.amt)), r = got > 0.05 && x.value < got - 0.05 ? x.value / got : 1;
       lines.forEach(l => add(l.cat, l.where, `${x.card.name} · ${brDate(l.date)}${l.n > 1 ? ' · parcela ' + l.k + ' de ' + l.n : ''}`, l.amt * r));
       if (x.value - got > 0.05) add('Outros', 'Fatura ' + x.card.name + ' (sem detalhe das compras)', 'diferença do total da fatura', x.value - got);
-    } else add(x.cat || 'Contas e boletos', x.name, `conta fixa · dia ${pad(x.day)}`, x.value);
+    } else add(x.cat || 'Contas e boletos', x.name, `${x.avulso ? 'gasto avulso' : 'conta fixa'} · dia ${pad(x.day)}`, x.value);
   });
   return by;
 }
@@ -422,6 +423,13 @@ function monthItems(k) {
     items.push({ key, t: f.type, name: f.name + pm, value: c.value ?? f.value, day: dayOf(f, k), done: !!c.done, cat: f.cat, fixed: f });
   });
   cardBills(k).forEach(b => items.push(b));
+  // gastos e receitas avulsos (Pix, dinheiro, boleto, débito): já aconteceram, entram como pagos/recebidos
+  const inMonth = e => { const m = mkey(e.date); return m === k || (k === START && m < START); };
+  const dayIn = e => mkey(e.date) === k ? +e.date.slice(8, 10) : 1;
+  S.expenses.filter(e => e.method !== 'Cartão' && !String(e.id).startsWith('chk-') && inMonth(e))
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'out', name: e.where, value: e.value, day: dayIn(e), done: true, cat: e.cat, avulso: 'delE', eid: e.id }));
+  S.incomes.filter(e => !String(e.id).startsWith('chk-') && inMonth(e))
+    .forEach(e => items.push({ key: 'avl|' + e.id, t: 'in', name: e.desc, value: e.value, day: dayIn(e), done: true, avulso: 'delI', eid: e.id }));
   return items.sort((a, b) => a.day - b.day);
 }
 function contasSummary(k) {
@@ -431,7 +439,7 @@ function contasSummary(k) {
 function toggleCheck(key) {
   const k = cm(), it = monthItems(k).find(x => x.key === key); if (!it) return;
   const c = S.checks[key] = S.checks[key] || {}; c.done = !c.done;
-  if (it.inv) return;
+  if (it.inv || it.avulso) return;
   const eid = 'chk-' + key, date = `${k}-${pad(Math.min(it.day, new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate()))}`;
   del('expenses', eid); del('incomes', eid);
   if (c.done) {
@@ -441,7 +449,9 @@ function toggleCheck(key) {
 }
 function pageContas() {
   const k = cm(), items = monthItems(k), s = contasSummary(k);
-  const row = x => `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="tg" data-id="${esc(x.key)}">${x.done ? '✅' : '⬜'}</button> ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? (x.done ? 'recebido' : 'a receber') : (x.done ? 'pago' : 'a pagar')}</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="editV" data-id="${esc(x.key)}">✏️</button></span></div>`;
+  const row = x => x.avulso
+    ? `<div class="row"><span>✅ ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? 'recebido' : 'pago'} (avulso)</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="${x.avulso}" data-id="${esc(x.eid)}">✕</button></span></div>`
+    : `<div class="row"><span><button class="mini ${x.done ? '' : 'alt'}" data-act="tg" data-id="${esc(x.key)}">${x.done ? '✅' : '⬜'}</button> ${esc(x.name)}<br><span class="sm">dia ${pad(x.day)} · ${x.t === 'in' ? (x.done ? 'recebido' : 'a receber') : (x.done ? 'pago' : 'a pagar')}</span></span><span class="${x.t === 'in' ? 'ok' : 'bad'}"><b>${money(x.value)}</b> <button class="del" data-act="editV" data-id="${esc(x.key)}">✏️</button></span></div>`;
   let h = `<div class="seg"><button data-act="cmPrev">◀</button><button class="on" style="flex:3">${monthName(k)}</button><button data-act="cmNext">▶</button></div>
   <div class="card"><h2>Previsão do mês</h2>
     <div class="row"><span>Vou receber</span><b class="ok">${money(s.inAll)}</b></div>
